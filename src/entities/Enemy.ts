@@ -1,24 +1,32 @@
 import type {BulletData} from '../gameData/BulletData.ts';
+import type {EnemyData} from '../gameData/EnemiesData.ts';
 import Entity from './Entity.ts';
 import Health from "../components/Health.ts";
 import Movement from "../components/Movement.ts";
+import SinusoidalMovement from "../components/SinusoidalMovement.ts";
 import Weapon from "../components/Weapon.ts";
 
 export default class Enemy extends Entity {
-    private readonly _bulletData: BulletData = {
-        width: 12,
-        height: 12,
-        color: 0xf25f5c,
-        speed: 512,
-        damage: 1,
-    };
+    private _shootAnimationKey: string;
+    private _textureFrame: string;
     private _shootTimerConfig: Phaser.Types.Time.TimerEventConfig;
     private _shootTimer: Phaser.Time.TimerEvent;
 
-    public init(bulletsGroup: Phaser.Physics.Arcade.Group) {
-        this.addComponent(new Health(1, this));
-        this.addComponent(new Movement(0.2));
-        this.addComponent(new Weapon(bulletsGroup, this._bulletData));
+    public init(bulletsGroup: Phaser.Physics.Arcade.Group, data: EnemyData) {
+        this._textureFrame = data.texture;
+        this._shootAnimationKey = `${data.texture}Shoot`;
+
+        const bulletData: BulletData = {
+            ...data.weapon.bullet,
+            color: Phaser.Display.Color.HexStringToColor(data.weapon.bullet.color).color
+        };
+
+        this.addComponent(new Health(data.health, this));
+        this.addComponent(new Movement(data.movement.speed));
+        this.addComponent(new Weapon(bulletsGroup, bulletData, data.weapon.spread));
+        if (data.movement.sine) {
+            this.addComponent(new SinusoidalMovement(data.movement.sine));
+        }
 
         // Listen once per enemy, not on every enable(): pooled enemies are reused many times
         const health = this.getComponent(Health);
@@ -43,7 +51,7 @@ export default class Enemy extends Entity {
         this.angle = 90;
 
         this._shootTimerConfig = {
-            delay: Phaser.Math.Between(2000, 3000),
+            delay: Phaser.Math.Between(data.weapon.minShootDelay, data.weapon.maxShootDelay),
             callback: this.shoot,
             callbackScope: this,
             loop: true
@@ -51,13 +59,13 @@ export default class Enemy extends Entity {
         this._shootTimer = this.scene.time.addEvent(this._shootTimerConfig);
 
         // Create animation when enemy is about to shoot in the global animation manager
-        if (!this.scene.anims.exists('ufoShoot')) {
+        if (!this.scene.anims.exists(this._shootAnimationKey)) {
             this.scene.anims.create({
-                key: 'ufoShoot',
+                key: this._shootAnimationKey,
                 frames: [
-                    {key: 'sprites', frame: 'ufoRed'},
-                    {key: 'sprites', frame: 'ufoRed-shoot0'},
-                    {key: 'sprites', frame: 'ufoRed-shoot1'}
+                    {key: 'sprites', frame: data.texture},
+                    {key: 'sprites', frame: `${data.texture}-shoot0`},
+                    {key: 'sprites', frame: `${data.texture}-shoot1`}
                 ],
                 frameRate: 4,
             });
@@ -69,6 +77,7 @@ export default class Enemy extends Entity {
     public enable(x: number, y: number) {
         this.enableBody(true, x, y - this.displayHeight, true, true);
         this._shootTimer.reset(this._shootTimerConfig);
+        this.getComponent(SinusoidalMovement)?.reset(x);
 
         // Restore health, in case the enemy is reused from the pool, without emitting events
         const health = this.getComponent(Health);
@@ -84,9 +93,9 @@ export default class Enemy extends Entity {
     }
 
     private shoot() {
-        this.play('ufoShoot');
+        this.play(this._shootAnimationKey);
         this.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
-            this.setTexture('sprites', 'ufoRed');
+            this.setTexture('sprites', this._textureFrame);
 
             this.getComponent(Weapon)?.shoot(this);
             this.scene.sound.play('sfx_laser2');
@@ -101,9 +110,9 @@ export default class Enemy extends Entity {
             this.disable();
         }
 
-        if (!this.isTinted)
-            this.getComponent(Movement)?.moveVertically(this, deltaTime);
-        else
-            this.getComponent(Movement)?.moveVertically(this, deltaTime * 0.5);
+        // Enemies are slowed down while flashing after a hit
+        const movementDeltaTime: number = this.isTinted ? deltaTime * 0.5 : deltaTime;
+        this.getComponent(Movement)?.moveVertically(this, movementDeltaTime);
+        this.getComponent(SinusoidalMovement)?.moveHorizontally(this, movementDeltaTime);
     }
 }
