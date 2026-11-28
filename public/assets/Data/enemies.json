@@ -29,10 +29,10 @@
       "maxActive": 2
     },
     "movement": {
-      "speed": 0.18,
+      "speed": 0.2,
       "sine": {
-        "amplitude": 160,
-        "frequency": 0.25
+        "amplitude": 150,
+        "frequency": 0.2
       }
     },
     "weapon": {
