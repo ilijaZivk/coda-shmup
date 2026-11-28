@@ -1,0 +1,54 @@
+{
+  "ufoRed": {
+    "texture": "ufoRed",
+    "health": 1,
+    "spawn": {
+      "delay": 1500,
+      "maxActive": 5
+    },
+    "movement": {
+      "speed": 0.2
+    },
+    "weapon": {
+      "minShootDelay": 2000,
+      "maxShootDelay": 3000,
+      "bullet": {
+        "width": 12,
+        "height": 12,
+        "color": "#f25f5c",
+        "speed": 512,
+        "damage": 1
+      }
+    }
+  },
+  "ufoGreen": {
+    "texture": "ufoGreen",
+    "health": 2,
+    "spawn": {
+      "delay": 5000,
+      "maxActive": 2
+    },
+    "movement": {
+      "speed": 0.12,
+      "sine": {
+        "amplitude": 200,
+        "frequency": 0.4
+      }
+    },
+    "weapon": {
+      "minShootDelay": 2500,
+      "maxShootDelay": 3500,
+      "spread": {
+        "count": 5,
+        "angle": 60
+      },
+      "bullet": {
+        "width": 12,
+        "height": 12,
+        "color": "#7bd389",
+        "speed": 360,
+        "damage": 1
+      }
+    }
+  }
+}
